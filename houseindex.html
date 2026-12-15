@@ -1,0 +1,1826 @@
+```html
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>বাড়ি হিসাব খাতা — মাসিক ভাড়া ও খরচ ট্র্যাকার</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Hind Siliguri & Inter for crisp Bangla & numeric typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- SheetJS (XLSX) for Excel Export & Import -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Hind Siliguri', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .num-font {
+            font-family: 'Inter', 'Hind Siliguri', sans-serif;
+        }
+        /* Ensure native select dropdowns render clearly with visible text & arrow on mobile */
+        select {
+            color: #0f172a;
+            background-color: #ffffff;
+            appearance: menulist;
+            -webkit-appearance: menulist;
+            min-height: 40px;
+        }
+        /* Print styles for Monthly Statement */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-statement, #printable-statement * {
+                visibility: visible;
+            }
+            #printable-statement {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+                padding: 20px;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+    <!-- ========================================================= -->
+    <!-- MAIN APP SHELL                                            -->
+    <!-- ========================================================= -->
+    <div id="protected-app-shell" class="flex min-h-screen flex-col flex-1">
+
+    <!-- ========================================================= -->
+    <!-- TOP NAVIGATION BAR                                        -->
+    <!-- ========================================================= -->
+    <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs">
+        <div class="max-w-6xl mx-auto px-4 py-3">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <!-- Brand Title -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                            <!-- Inline Building SVG Icon -->
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">বাড়ি হিসাব খাতা</h1>
+                            <p class="text-xs text-slate-500">মাসিক ভাড়া, বিল ও খরচ ব্যবস্থাপনা</p>
+                        </div>
+                    </div>
+
+                    <!-- Excel Button (Mobile compact) -->
+                    <button onclick="openExcelModal()" class="sm:hidden flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold active:scale-95 transition">
+                        <span id="sync-dot-mobile" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                        <span>ডাটাবেস ও সিঙ্ক</span>
+                    </button>
+                </div>
+
+                <!-- Navigation Tabs + Excel Action -->
+                <div class="flex items-center justify-between sm:justify-end gap-2">
+                    <nav class="flex bg-slate-100 p-1 rounded-xl w-full sm:w-auto">
+                        <button id="tab-home" onclick="switchTab('home')" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-white text-emerald-700 shadow-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/>
+                            </svg>
+                            <span>হোমপেজ</span>
+                        </button>
+                        <button id="tab-general" onclick="switchTab('general')" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                            </svg>
+                            <span>জেনারেল ট্র্যাক</span>
+                        </button>
+                        <button id="tab-statement" onclick="switchTab('statement')" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M18 20V10M12 20V4M6 20v-6"/>
+                            </svg>
+                            <span>আয়-ব্যয় ও স্টেটমেন্ট</span>
+                        </button>
+                    </nav>
+
+                    <!-- Database & Sync Button (Desktop) -->
+                    <button onclick="openExcelModal()" class="hidden sm:flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition active:scale-95">
+                        <span id="sync-dot-desktop" class="w-2.5 h-2.5 rounded-full bg-emerald-200"></span>
+                        <span id="sync-btn-label">ডাটাবেস ও সিঙ্ক</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- MAIN CONTENT CONTAINER                                    -->
+    <!-- ========================================================= -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- ===================================================== -->
+        <!-- PAGE 0: HOMEPAGE (মাসিক সারসংক্ষেপ ও ওভারভিউ)         -->
+        <!-- ===================================================== -->
+        <section id="view-home" class="space-y-6">
+                    <!-- Hero Quick Action & Month Opener -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                        <span class="inline-block px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold mb-2">সকল মাসের সারসংক্ষেপ</span>
+                        <h2 class="text-xl sm:text-2xl font-bold text-slate-900">মাস ভিত্তিক আয়, খরচ ও বকেয়া হিসাব</h2>
+                        <p class="text-sm text-slate-500 mt-1">যেকোনো মাসের কার্ডে ক্লিক করে সেই মাসের ভাড়া বা স্টেটমেন্ট দেখুন, অথবা নতুন মাস শুরু করুন।</p>
+                    </div>
+
+                    <!-- Open Any Month/Year Box -->
+                    <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 w-full md:w-auto">
+                        <select id="home-quick-month" aria-label="মাস নির্বাচন করুন" class="flex-1 sm:flex-initial min-w-[115px] bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                        <select id="home-quick-year" aria-label="বছর নির্বাচন করুন" class="flex-1 sm:flex-initial min-w-[95px] bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                        <button onclick="openSelectedMonthFromHome()" class="w-full sm:w-auto px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition shadow-xs">
+                            হিসাব খুলুন
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Overall All-Time Summary Strip -->
+                <div id="home-overall-stats" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-6 pt-5 border-t border-slate-100">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Saved Months Cards Grid -->
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-lg font-bold text-slate-800">সংরক্ষিত মাসসমূহ</h3>
+                    <span id="home-month-count" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700">০ টি মাস</span>
+                </div>
+
+                <div id="home-months-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Month cards rendered via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- PAGE 1: GENERAL TRACK (জেনারেল ট্র্যাক - তলা ও বাসা)  -->
+        <!-- ===================================================== -->
+        <section id="view-general" class="hidden space-y-6">
+            <!-- Header & Month/Year Selector -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">জেনারেল ট্র্যাক — তলা ও বাসা ভিত্তিক হিসাব</h2>
+                    <p class="text-sm text-slate-500 mt-0.5">যেকোনো বাসায় ক্লিক করে মাসিক ভাড়া, পানি, গ্যাস ও অন্যান্য বিল যোগ বা পরিবর্তন করুন।</p>
+                </div>
+
+                <div class="flex items-center gap-2 bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200">
+                    <span class="text-xs font-bold text-emerald-800 pl-1">মাস ও বছর:</span>
+                    <select id="gen-month" onchange="onGeneralDateChange()" class="bg-white border border-emerald-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                    <select id="gen-year" onchange="onGeneralDateChange()" class="bg-white border border-emerald-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                </div>
+            </div>
+
+            <!-- Selected Month Summary Bar -->
+            <div id="gen-month-summary" class="grid grid-cols-3 gap-3 sm:gap-4">
+                <!-- Populated via JS -->
+            </div>
+
+            <!-- Floors & Units Layout (Floor 1: A | Floor 2-5: A, B | Floor 6: A) -->
+            <div id="floors-container" class="space-y-4">
+                <!-- Floors rendered via JS -->
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- PAGE 2: INCOME, EXPENSE & STATEMENT (আয়-ব্যয় স্টেটমেন্ট)-->
+        <!-- ===================================================== -->
+        <section id="view-statement" class="hidden space-y-6">
+            <!-- Top Filter Bar -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">আয়-ব্যয় হিসাব ও মাসিক স্টেটমেন্ট</h2>
+                    <p class="text-sm text-slate-500 mt-0.5">প্রতি তলার আয় ও খরচ দেখুন এবং যেকোনো মাসের পূর্ণাঙ্গ স্টেটমেন্ট প্রিন্ট বা সেভ করুন।</p>
+                </div>
+
+                <div class="flex items-center gap-2 bg-slate-100 p-2.5 rounded-xl border border-slate-200">
+                    <span class="text-xs font-bold text-slate-700 pl-1">নির্বাচিত মাস:</span>
+                    <select id="stmt-month" onchange="onStatementDateChange()" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                    <select id="stmt-year" onchange="onStatementDateChange()" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                </div>
+            </div>
+
+            <!-- Net Income Summary Cards -->
+            <div id="stmt-summary-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <!-- Populated via JS -->
+            </div>
+
+            <!-- Two-Column Breakdown: Floor Income (Left) & Floor Expense Entry/List (Right) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Floor-wise Income Breakdown -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                            তলা ভিত্তিক আয় (<span id="stmt-inc-period-label"></span>)
+                        </h3>
+                        <button onclick="goToGeneralForSelectedMonth()" class="text-xs font-semibold text-emerald-700 hover:underline">
+                            ভাড়া আপডেট করুন →
+                        </button>
+                    </div>
+                    <div id="stmt-floor-income-list" class="space-y-2.5">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+
+                <!-- Floor-wise Expense Management -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                            তলা ভিত্তিক খরচ (<span id="stmt-exp-period-label"></span>)
+                        </h3>
+                    </div>
+
+                    <!-- Add New Expense Form -->
+                    <form onsubmit="addFloorExpense(event)" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 mb-4 space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">তলা নির্বাচন করুন</label>
+                                <select id="exp-floor-select" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-900">
+                                    <option value="১ম তলা">১ম তলা</option>
+                                    <option value="২য় তলা">২য় তলা</option>
+                                    <option value="৩য় তলা">৩য় তলা</option>
+                                    <option value="৪র্থ তলা">৪র্থ তলা</option>
+                                    <option value="৫ম তলা">৫ম তলা</option>
+                                    <option value="৬ষ্ঠ তলা">৬ষ্ঠ তলা</option>
+                                    <option value="সাধারণ / পুরো বাড়ি">সাধারণ / পুরো বাড়ি</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">তারিখ</label>
+                                <input type="date" id="exp-date-input" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm num-font" required>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">খরচের বিবরণ</label>
+                                <input type="text" id="exp-desc-input" placeholder="যেমন: সিঁড়ি পরিষ্কার, পানির পাম্প মেরামত" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">টাকার পরিমাণ (৳)</label>
+                                <input type="number" min="0" step="any" id="exp-amount-input" placeholder="০" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm num-font font-semibold" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition shadow-xs">
+                            + নতুন খরচ যোগ করুন
+                        </button>
+                    </form>
+
+                    <!-- Expense Items List -->
+                    <div id="stmt-floor-expense-list" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Monthly Statement Selector & Printable Report -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">মাসিক স্টেটমেন্ট (Statement)</h3>
+                        <p class="text-xs text-slate-500">যেকোনো মাসে ক্লিক করে সেই মাসের মোট আয় ও খরচের পূর্ণাঙ্গ বিবরণী দেখুন</p>
+                    </div>
+                    <button onclick="window.print()" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/>
+                        </svg>
+                        <span>স্টেটমেন্ট প্রিন্ট / PDF</span>
+                    </button>
+                </div>
+
+                <!-- Quick Month Pills for Statement -->
+                <div id="stmt-month-pills" class="flex flex-wrap gap-2">
+                    <!-- Rendered via JS -->
+                </div>
+
+                <!-- Printable Statement Sheet -->
+                <div id="printable-statement" class="bg-slate-50 rounded-2xl p-5 sm:p-6 border border-slate-200">
+                    <!-- Rendered via JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 1: UNIT FEE DETAILS (বাসার ভাড়া ও বিল এডিটর)        -->
+    <!-- ========================================================= -->
+    <div id="unit-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <!-- Header -->
+            <div class="bg-emerald-700 text-white px-5 py-4 flex items-center justify-between">
+                <div>
+                    <span id="modal-period-badge" class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-900/50 text-emerald-100 text-xs font-semibold mb-1"></span>
+                    <h3 id="modal-unit-title" class="text-lg sm:text-xl font-bold"></h3>
+                </div>
+                <button onclick="closeUnitModal()" class="p-1.5 rounded-lg bg-emerald-800/70 hover:bg-emerald-800 text-emerald-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Fees Form Body -->
+            <div id="modal-fees-container" class="p-4 sm:p-5 space-y-4 max-h-[65vh] overflow-y-auto">
+                <!-- Fee rows rendered via JS -->
+            </div>
+
+            <!-- Modal Totals & Actions -->
+            <div class="bg-slate-50 px-5 py-4 border-t border-slate-200 space-y-3">
+                <div class="grid grid-cols-3 gap-2 text-center bg-white p-3 rounded-xl border border-slate-200">
+                    <div>
+                        <span class="text-xs text-slate-500 block">মোট বিল</span>
+                        <span id="modal-grand-total" class="text-sm sm:text-base font-bold text-slate-900 num-font">৳ ০</span>
+                    </div>
+                    <div>
+                        <span class="text-xs text-emerald-600 font-semibold block">মোট পরিশোধ</span>
+                        <span id="modal-grand-paid" class="text-sm sm:text-base font-bold text-emerald-700 num-font">৳ ০</span>
+                    </div>
+                    <div>
+                        <span class="text-xs text-rose-600 font-semibold block">মোট বকেয়া</span>
+                        <span id="modal-grand-due" class="text-sm sm:text-base font-bold text-rose-600 num-font">৳ ০</span>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2">
+                    <button onclick="closeUnitModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-sm font-semibold text-slate-700">বাতিল</button>
+                    <button onclick="saveUnitModalData()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-xs">সংরক্ষণ করুন</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 2: DATABASE, GOOGLE SHEETS SYNC & EXCEL MANAGER     -->
+    <!-- ========================================================= -->
+    <div id="excel-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <!-- Header -->
+            <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/>
+                    </svg>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold leading-tight">ডাটাবেস ও মাল্টি-ফোন সিঙ্ক</h3>
+                        <p id="sync-status-subtitle" class="text-xs text-slate-300">বর্তমান অবস্থা: লোকাল মোড (শুধু এই ফোনে সংরক্ষিত)</p>
+                    </div>
+                </div>
+                <button onclick="closeExcelModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Tabs -->
+            <div class="flex border-b border-slate-200 bg-slate-50 px-4 pt-3 gap-2">
+                <button id="db-tab-sheets" onclick="switchDbModalTab('sheets')" class="px-4 py-2 rounded-t-xl text-sm font-bold bg-white text-emerald-700 border-t border-x border-slate-200 -mb-px">
+                    মাল্টি-ফোন সিঙ্ক (Google Sheet)
+                </button>
+                <button id="db-tab-excel" onclick="switchDbModalTab('excel')" class="px-4 py-2 rounded-t-xl text-sm font-semibold text-slate-600 hover:text-slate-900">
+                    Excel (.xlsx) ব্যাকআপ
+                </button>
+            </div>
+
+            <!-- TAB 1: GOOGLE SHEETS LIVE SYNC -->
+            <div id="db-panel-sheets" class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+                <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-900 leading-relaxed">
+                    <strong>যেকোনো ফোন থেকে ব্যবহার করুন:</strong> একবার আপনার Google Sheet-এর <strong>Web App URL</strong> এখানে সেভ করলে, আপনি যে ফোন থেকেই ওয়েবসাইট খুলুন না কেন সব হিসাব স্বয়ংক্রিয়ভাবে আপডেট হয়ে যাবে (কোনো Google লগইন পপআপ ছাড়াই)।
+                </div>
+
+                <!-- URL Input -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold text-slate-700">Google Apps Script Web App URL:</label>
+                    <input type="url" id="gsheet-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm num-font focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button onclick="saveGoogleSheetUrl()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-xs transition">
+                            লিঙ্ক সেভ ও যুক্ত করুন
+                        </button>
+                        <button onclick="syncFromGoogleSheet(true)" id="btn-sync-now" class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold transition flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            <span>এখনই সিঙ্ক করুন</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Built-in Setup Guide & Copyable Apps Script Code -->
+                <div class="border border-slate-200 rounded-xl overflow-hidden">
+                    <button type="button" onclick="toggleScriptGuide()" class="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left text-xs sm:text-sm font-bold text-slate-800">
+                        <span>কিভাবে ২ মিনিটে Google Sheet যুক্ত করবেন? (কোডসহ দেখুন)</span>
+                        <span id="script-guide-arrow" class="text-emerald-700">▼</span>
+                    </button>
+                    <div id="script-guide-box" class="hidden p-4 bg-white border-t border-slate-200 space-y-3 text-xs text-slate-700">
+                        <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
+                            <li>আপনার Google Drive-এ একটি নতুন <strong>Google Sheet</strong> খুলুন।</li>
+                            <li>উপরের মেনু থেকে <strong>Extensions → Apps Script</strong>-এ ক্লিক করুন।</li>
+                            <li>নিচের কোডটি কপি করে সেখানে পেস্ট করুন এবং <strong>Save</strong> (Ctrl+S) চাপুন।</li>
+                            <li>উপরে ডানদিকে <strong>Deploy → New deployment</strong> ক্লিক করুন → Type নির্বাচন করুন <strong>Web app</strong> → Who has access: <strong>Anyone</strong> দিয়ে <strong>Deploy</strong> করুন।</li>
+                            <li>প্রাপ্ত <strong>Web app URL</strong>-টি কপি করে উপরের বক্সে পেস্ট করুন।</li>
+                        </ol>
+
+                        <div class="relative">
+                            <button type="button" onclick="copyAppsScriptCode()" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs mb-2 transition">
+                                Apps Script কোড কপি করুন
+                            </button>
+                            <textarea id="apps-script-code-box" readonly rows="7" class="w-full bg-slate-900 text-emerald-300 p-3 rounded-xl font-mono text-[11px] leading-normal focus:outline-none"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                    <button onclick="disconnectGoogleSheet()" class="text-slate-500 hover:text-rose-600 underline">লিঙ্ক সংযোগ বিচ্ছিন্ন করুন</button>
+                    <button onclick="confirmClearAllData()" class="font-semibold text-rose-600 hover:text-rose-700 underline">সকল ডাটা মুছে ফেলুন</button>
+                </div>
+            </div>
+
+            <!-- TAB 2: EXCEL (.XLSX) BACKUP & IMPORT -->
+            <div id="db-panel-excel" class="hidden p-5 space-y-4">
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    আপনার সকল মাসের ভাড়া, বিল ও খরচের তথ্য <strong>Excel (.xlsx)</strong> ফাইলে ডাউনলোড করতে পারেন অথবা আপনার তৈরি করা Excel শিট আপলোড করে ডাটাবেসে যুক্ত করতে পারেন।
+                </p>
+
+                <!-- Export Excel -->
+                <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+                    <h4 class="font-bold text-emerald-900 text-sm">১. Excel ফাইল ডাউনলোড (Export)</h4>
+                    <p class="text-xs text-emerald-700">সকল মাসের ভাড়া এবং খরচের আলাদা শিটসহ একটি পূর্ণাঙ্গ .xlsx ফাইল ডাউনলোড হবে।</p>
+                    <button onclick="exportToExcel()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs transition flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+                        </svg>
+                        <span>Excel (.xlsx) ডাউনলোড করুন</span>
+                    </button>
+                </div>
+
+                <!-- Import Excel -->
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <h4 class="font-bold text-slate-900 text-sm">২. Excel ফাইল আপলোড (Import)</h4>
+                    <p class="text-xs text-slate-600">পূর্বে ডাউনলোড করা বা একই ফরম্যাটের Excel (.xlsx) ফাইল নির্বাচন করে ডাটাবেস লোড করুন।</p>
+                    <label class="w-full py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+                        </svg>
+                        <span>Excel ফাইল নির্বাচন করুন (.xlsx)</span>
+                        <input type="file" id="excel-file-input" accept=".xlsx,.xls" onchange="importFromExcel(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal (No browser confirm/alert) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+            <h3 id="confirm-title" class="text-lg font-bold text-slate-900">নিশ্চিত করুন</h3>
+            <p id="confirm-message" class="text-sm text-slate-600"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-100">না, বাতিল</button>
+                <button id="confirm-yes-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">হ্যাঁ, নিশ্চিত</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 transition">
+        <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path stroke-linecap="round" stroke-linejoin="round" d="M22 4L12 14.01l-3-3"/>
+        </svg>
+        <span id="toast-message">সংরক্ষিত হয়েছে</span>
+    </div>
+
+    </div><!-- End #protected-app-shell -->
+
+    <!-- ========================================================= -->
+    <!-- JAVASCRIPT LOGIC                                          -->
+    <!-- ========================================================= -->
+    <script>
+        let appInitialized = false;
+
+        // --- 1. CONSTANTS & BANGLA CONFIGURATION ---
+        const STORAGE_KEY = 'bari_hisab_db_v1';
+        const GSHEET_URL_KEY = 'bari_hisab_gsheet_url_v1';
+        const DEFAULT_GSHEET_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyKDmZLrx9yv8YFLywq3GRWgfGQiVA2CDaOYfb0DJJNbhQl5_eOrDXOu2dyYDp4VQ2lfg/exec';
+
+        const APPS_SCRIPT_TEMPLATE = `function doGet(e) {
+  return handleRequest(e);
+}
+
+function doPost(e) {
+  return handleRequest(e);
+}
+
+function handleRequest(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Database');
+  if (!sheet) {
+    sheet = ss.insertSheet('Database');
+    sheet.getRange('A1').setValue('{}');
+  }
+
+  if (e && e.postData && e.postData.contents) {
+    var payload = JSON.parse(e.postData.contents);
+    if (payload.data) {
+      sheet.getRange('A1').setValue(JSON.stringify(payload.data));
+      updateReadableSheets(ss, payload.data);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var raw = sheet.getRange('A1').getValue() || '{}';
+  return ContentService.createTextOutput(raw)
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function updateReadableSheets(ss, data) {
+  var genSheet = ss.getSheetByName('General_Track') || ss.insertSheet('General_Track');
+  genSheet.clear();
+  genSheet.appendRow(['MonthKey', 'Floor', 'Unit', 'FeeType', 'Date', 'Total', 'Paid', 'Due']);
+  if (data.months) {
+    Object.keys(data.months).forEach(function(mKey) {
+      var m = data.months[mKey];
+      if (m.units) {
+        Object.keys(m.units).forEach(function(uKey) {
+          var u = m.units[uKey];
+          ['monthly', 'water', 'gas', 'others'].forEach(function(type) {
+            if (u[type]) {
+              var tot = Number(u[type].total || 0);
+              var paid = Number(u[type].paid || 0);
+              genSheet.appendRow([mKey, uKey.split('-')[0], uKey.split('-')[1], type, u[type].date || '', tot, paid, Math.max(0, tot - paid)]);
+            }
+          });
+        });
+      }
+    });
+  }
+
+  var expSheet = ss.getSheetByName('Expenses') || ss.insertSheet('Expenses');
+  expSheet.clear();
+  expSheet.appendRow(['MonthKey', 'Floor', 'Description', 'Amount', 'Date']);
+  if (data.months) {
+    Object.keys(data.months).forEach(function(mKey) {
+      var m = data.months[mKey];
+      if (m.expenses && Array.isArray(m.expenses)) {
+        m.expenses.forEach(function(exp) {
+          expSheet.appendRow([mKey, exp.floor || '', exp.desc || '', Number(exp.amount || 0), exp.date || '']);
+        });
+      }
+    });
+  }
+}`;
+
+        const MONTHS_BN = [
+            { value: 1, label: 'জানুয়ারি', en: 'Jan' },
+            { value: 2, label: 'ফেব্রুয়ারি', en: 'Feb' },
+            { value: 3, label: 'মার্চ', en: 'Mar' },
+            { value: 4, label: 'এপ্রিল', en: 'Apr' },
+            { value: 5, label: 'মে', en: 'May' },
+            { value: 6, label: 'জুন', en: 'Jun' },
+            { value: 7, label: 'জুলাই', en: 'Jul' },
+            { value: 8, label: 'আগস্ট', en: 'Aug' },
+            { value: 9, label: 'সেপ্টেম্বর', en: 'Sep' },
+            { value: 10, label: 'অক্টোবর', en: 'Oct' },
+            { value: 11, label: 'নভেম্বর', en: 'Nov' },
+            { value: 12, label: 'ডিসেম্বর', en: 'Dec' }
+        ];
+
+        // Years 2025 to 2200
+        const YEARS_LIST = Array.from({ length: 2200 - 2025 + 1 }, (_, i) => 2025 + i);
+
+        // Building structure: Floor 1 (A), Floors 2-5 (A, B), Floor 6 (A)
+        const BUILDING_FLOORS = [
+            { floor: 1, label: '১ম তলা', units: ['A'] },
+            { floor: 2, label: '২য় তলা', units: ['A', 'B'] },
+            { floor: 3, label: '৩য় তলা', units: ['A', 'B'] },
+            { floor: 4, label: '৪র্থ তলা', units: ['A', 'B'] },
+            { floor: 5, label: '৫ম তলা', units: ['A', 'B'] },
+            { floor: 6, label: '৬ষ্ঠ তলা', units: ['A'] }
+        ];
+
+        const FEE_CATEGORIES = [
+            { key: 'monthly', label: 'মাসিক ভাড়া / ফি', badgeColor: 'bg-emerald-100 text-emerald-800' },
+            { key: 'water', label: 'পানির বিল', badgeColor: 'bg-sky-100 text-sky-800' },
+            { key: 'gas', label: 'গ্যাস বিল', badgeColor: 'bg-amber-100 text-amber-800' },
+            { key: 'others', label: 'অন্যান্য ফি', badgeColor: 'bg-purple-100 text-purple-800' }
+        ];
+
+        // --- 2. APPLICATION STATE & STORAGE ---
+        let appData = {
+            records: {}
+        };
+        let gsheetWebAppUrl = '';
+        let isSyncing = false;
+
+        let activeTab = 'home';
+        let selectedYear = 2025;
+        let selectedMonth = 1;
+        let currentModalUnit = null; // { floor, unit }
+
+        // Convert English digits to Bangla digits for display
+        function toBanglaDigits(num) {
+            const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+            return String(num).replace(/\d/g, d => bnDigits[d]);
+        }
+
+        // Format currency cleanly
+        function formatTaka(amount) {
+            const val = Number(amount) || 0;
+            const formatted = val.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            return '৳ ' + toBanglaDigits(formatted);
+        }
+
+        function getMonthNameBn(monthNum) {
+            const found = MONTHS_BN.find(m => m.value === Number(monthNum));
+            return found ? found.label : '';
+        }
+
+        function getPeriodKey(year, month) {
+            return `${year}-${String(month).padStart(2, '0')}`;
+        }
+
+        function parsePeriodKey(key) {
+            const [y, m] = key.split('-').map(Number);
+            return { year: y, month: m };
+        }
+
+        function createEmptyUnitRecord() {
+            const obj = {};
+            FEE_CATEGORIES.forEach(cat => {
+                obj[cat.key] = { date: '', total: 0, paid: 0, due: 0 };
+            });
+            return obj;
+        }
+
+        // Completely clean empty database (zero pre-filled numbers)
+        function getEmptyDatabase() {
+            return {
+                records: {}
+            };
+        }
+
+        function loadDatabase() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object' && parsed.records) {
+                        appData = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('Error loading localStorage:', e);
+            }
+            appData = getEmptyDatabase();
+        }
+
+        function saveDatabase(skipCloudPush = false) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (e) {
+                console.error('Error saving localStorage:', e);
+            }
+            if (!skipCloudPush && gsheetWebAppUrl) {
+                pushToGoogleSheet();
+            }
+        }
+
+        function ensurePeriodRecord(year, month) {
+            const key = getPeriodKey(year, month);
+            if (!appData.records[key]) {
+                appData.records[key] = {
+                    units: {},
+                    expenses: []
+                };
+            }
+            if (!appData.records[key].units) appData.records[key].units = {};
+            if (!appData.records[key].expenses) appData.records[key].expenses = [];
+            return appData.records[key];
+        }
+
+        // --- 3. INITIALIZATION & NAVIGATION ---
+        window.onload = function () {
+            initializeAppDataAndUI();
+        };
+
+        function initializeAppDataAndUI() {
+            appInitialized = true;
+            loadDatabase();
+            const savedUrl = localStorage.getItem(GSHEET_URL_KEY);
+            gsheetWebAppUrl = (savedUrl && savedUrl.trim()) ? savedUrl.trim() : DEFAULT_GSHEET_WEB_APP_URL;
+            if (!savedUrl) {
+                try {
+                    localStorage.setItem(GSHEET_URL_KEY, gsheetWebAppUrl);
+                } catch (e) {
+                    console.error('Error saving default Google Sheet URL:', e);
+                }
+            }
+            const codeBox = document.getElementById('apps-script-code-box');
+            if (codeBox) codeBox.value = APPS_SCRIPT_TEMPLATE;
+            updateSyncStatusUI();
+            populateAllDropdowns();
+            setDefaultExpenseDate();
+            renderAllViews();
+
+            // Auto-pull latest records from Google Sheet immediately on load
+            if (gsheetWebAppUrl) {
+                syncFromGoogleSheet(false);
+            }
+        }
+
+        function populateAllDropdowns() {
+            const monthSelectIds = ['home-quick-month', 'gen-month', 'stmt-month'];
+            const yearSelectIds = ['home-quick-year', 'gen-year', 'stmt-year'];
+
+            monthSelectIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.innerHTML = MONTHS_BN.map(m => `<option value="${m.value}">${m.label}</option>`).join('');
+                el.value = selectedMonth;
+            });
+
+            yearSelectIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.innerHTML = YEARS_LIST.map(y => `<option value="${y}">${toBanglaDigits(y)}</option>`).join('');
+                el.value = selectedYear;
+            });
+        }
+
+        function syncDateSelectors(year, month) {
+            selectedYear = Number(year);
+            selectedMonth = Number(month);
+
+            ['home-quick-month', 'gen-month', 'stmt-month'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = selectedMonth;
+            });
+
+            ['home-quick-year', 'gen-year', 'stmt-year'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = selectedYear;
+            });
+        }
+
+        function switchTab(tabName) {
+            activeTab = tabName;
+            const tabs = ['home', 'general', 'statement'];
+
+            tabs.forEach(t => {
+                const viewEl = document.getElementById(`view-${t}`);
+                const btnEl = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    viewEl.classList.remove('hidden');
+                    btnEl.className = 'flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-white text-emerald-700 shadow-sm';
+                } else {
+                    viewEl.classList.add('hidden');
+                    btnEl.className = 'flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900';
+                }
+            });
+
+            renderAllViews();
+        }
+
+        function renderAllViews() {
+            renderHomeView();
+            renderGeneralTrackView();
+            renderStatementView();
+        }
+
+        // --- 4. CALCULATIONS HELPER ---
+        function computeMonthMetrics(year, month) {
+            const key = getPeriodKey(year, month);
+            const record = appData.records[key];
+
+            let totalBilled = 0;
+            let totalIncomePaid = 0;
+            let totalDue = 0;
+            const floorIncomeMap = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+
+            if (record && record.units) {
+                BUILDING_FLOORS.forEach(fObj => {
+                    fObj.units.forEach(unitLetter => {
+                        const unitKey = `${fObj.floor}-${unitLetter}`;
+                        const uData = record.units[unitKey];
+                        if (uData) {
+                            FEE_CATEGORIES.forEach(cat => {
+                                const fee = uData[cat.key];
+                                if (fee) {
+                                    const t = Number(fee.total) || 0;
+                                    const p = Number(fee.paid) || 0;
+                                    const d = Math.max(0, t - p);
+                                    totalBilled += t;
+                                    totalIncomePaid += p;
+                                    totalDue += d;
+                                    floorIncomeMap[fObj.floor] += p;
+                                }
+                            });
+                        }
+                    });
+                });
+            }
+
+            let totalExpense = 0;
+            if (record && Array.isArray(record.expenses)) {
+                record.expenses.forEach(exp => {
+                    totalExpense += Number(exp.amount) || 0;
+                });
+            }
+
+            const netIncome = totalIncomePaid - totalExpense;
+
+            return {
+                totalBilled,
+                totalIncomePaid,
+                totalDue,
+                totalExpense,
+                netIncome,
+                floorIncomeMap
+            };
+        }
+
+        // --- 5. PAGE 0: HOMEPAGE RENDERING ---
+        function renderHomeView() {
+            const keys = Object.keys(appData.records).sort((a, b) => b.localeCompare(a));
+
+            let grandIncome = 0;
+            let grandExpense = 0;
+            let grandDue = 0;
+
+            keys.forEach(key => {
+                const { year, month } = parsePeriodKey(key);
+                const m = computeMonthMetrics(year, month);
+                grandIncome += m.totalIncomePaid;
+                grandExpense += m.totalExpense;
+                grandDue += m.totalDue;
+            });
+
+            const grandNet = grandIncome - grandExpense;
+
+            // Render Overall Stats Strip
+            const statsContainer = document.getElementById('home-overall-stats');
+            statsContainer.innerHTML = `
+                <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                    <span class="text-xs font-semibold text-emerald-700 block">সর্বমোট আয় (পরিশোধিত)</span>
+                    <span class="text-lg sm:text-xl font-bold text-emerald-900 num-font mt-1 block">${formatTaka(grandIncome)}</span>
+                </div>
+                <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-100">
+                    <span class="text-xs font-semibold text-rose-700 block">সর্বমোট খরচ</span>
+                    <span class="text-lg sm:text-xl font-bold text-rose-900 num-font mt-1 block">${formatTaka(grandExpense)}</span>
+                </div>
+                <div class="p-3.5 rounded-xl bg-sky-50/70 border border-sky-100">
+                    <span class="text-xs font-semibold text-sky-700 block">নিট আয় (আয় - খরচ)</span>
+                    <span class="text-lg sm:text-xl font-bold text-sky-900 num-font mt-1 block">${formatTaka(grandNet)}</span>
+                </div>
+                <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100">
+                    <span class="text-xs font-semibold text-amber-700 block">সর্বমোট বকেয়া (Due)</span>
+                    <span class="text-lg sm:text-xl font-bold text-amber-900 num-font mt-1 block">${formatTaka(grandDue)}</span>
+                </div>
+            `;
+
+            document.getElementById('home-month-count').textContent = `${toBanglaDigits(keys.length)} টি মাস`;
+
+            const grid = document.getElementById('home-months-grid');
+            if (keys.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-10 text-center border border-dashed border-slate-300">
+                        <p class="text-slate-600 font-semibold text-base">এখনো কোনো মাসের হিসাব যোগ করা হয়নি।</p>
+                        <p class="text-xs text-slate-400 mt-1">উপরের মেনু থেকে মাস ও বছর নির্বাচন করে "হিসাব খুলুন" বাটনে ক্লিক করুন।</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = keys.map(key => {
+                const { year, month } = parsePeriodKey(key);
+                const m = computeMonthMetrics(year, month);
+                const monthLabel = `${getMonthNameBn(month)} ${toBanglaDigits(year)}`;
+                const netColor = m.netIncome >= 0 ? 'text-emerald-700' : 'text-rose-600';
+
+                return `
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200 hover:border-emerald-400 shadow-xs hover:shadow-md transition flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-lg font-bold text-slate-900">${monthLabel}</span>
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${m.totalDue > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
+                                    ${m.totalDue > 0 ? 'বকেয়া আছে' : 'পরিশোধিত'}
+                                </span>
+                            </div>
+
+                            <div class="space-y-2 text-sm border-t border-slate-100 pt-3">
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">মোট আয়:</span>
+                                    <span class="font-bold text-emerald-700 num-font">${formatTaka(m.totalIncomePaid)}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">মোট খরচ:</span>
+                                    <span class="font-bold text-rose-600 num-font">${formatTaka(m.totalExpense)}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">মোট বকেয়া (Due):</span>
+                                    <span class="font-bold text-amber-700 num-font">${formatTaka(m.totalDue)}</span>
+                                </div>
+                                <div class="flex justify-between pt-2 border-t border-slate-100">
+                                    <span class="font-semibold text-slate-700">নিট আয়:</span>
+                                    <span class="font-bold ${netColor} num-font">${formatTaka(m.netIncome)}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-slate-100">
+                            <button onclick="openMonthInGeneral(${year}, ${month})" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition">
+                                বাসা ও বিল দেখুন
+                            </button>
+                            <button onclick="openMonthInStatement(${year}, ${month})" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+                                স্টেটমেন্ট দেখুন
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openSelectedMonthFromHome() {
+            const m = document.getElementById('home-quick-month').value;
+            const y = document.getElementById('home-quick-year').value;
+            syncDateSelectors(y, m);
+            ensurePeriodRecord(selectedYear, selectedMonth);
+            saveDatabase();
+            switchTab('general');
+        }
+
+        function openMonthInGeneral(year, month) {
+            syncDateSelectors(year, month);
+            switchTab('general');
+        }
+
+        function openMonthInStatement(year, month) {
+            syncDateSelectors(year, month);
+            switchTab('statement');
+        }
+
+        // --- 6. PAGE 1: GENERAL TRACK RENDERING & UNIT MODAL ---
+        function onGeneralDateChange() {
+            const m = document.getElementById('gen-month').value;
+            const y = document.getElementById('gen-year').value;
+            syncDateSelectors(y, m);
+            renderGeneralTrackView();
+        }
+
+        function renderGeneralTrackView() {
+            const metrics = computeMonthMetrics(selectedYear, selectedMonth);
+            const periodKey = getPeriodKey(selectedYear, selectedMonth);
+            const record = appData.records[periodKey];
+
+            // Render Top Summary Bar
+            document.getElementById('gen-month-summary').innerHTML = `
+                <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200">
+                    <span class="text-xs text-slate-500 block">মোট বিল (Total)</span>
+                    <span class="text-base sm:text-xl font-bold text-slate-900 num-font mt-0.5 block">${formatTaka(metrics.totalBilled)}</span>
+                </div>
+                <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200">
+                    <span class="text-xs text-emerald-600 font-semibold block">পরিশোধিত (Paid)</span>
+                    <span class="text-base sm:text-xl font-bold text-emerald-700 num-font mt-0.5 block">${formatTaka(metrics.totalIncomePaid)}</span>
+                </div>
+                <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200">
+                    <span class="text-xs text-rose-600 font-semibold block">মোট বকেয়া (Due)</span>
+                    <span class="text-base sm:text-xl font-bold text-rose-600 num-font mt-0.5 block">${formatTaka(metrics.totalDue)}</span>
+                </div>
+            `;
+
+            // Render Floors (Floor 1: A, Floor 2-5: A & B, Floor 6: A)
+            const container = document.getElementById('floors-container');
+            container.innerHTML = BUILDING_FLOORS.map(floorObj => {
+                const unitCardsHtml = floorObj.units.map(unitLetter => {
+                    const unitKey = `${floorObj.floor}-${unitLetter}`;
+                    const uData = record && record.units ? record.units[unitKey] : null;
+
+                    let uTotal = 0;
+                    let uPaid = 0;
+                    let uDue = 0;
+
+                    if (uData) {
+                        FEE_CATEGORIES.forEach(cat => {
+                            const f = uData[cat.key];
+                            if (f) {
+                                const t = Number(f.total) || 0;
+                                const p = Number(f.paid) || 0;
+                                uTotal += t;
+                                uPaid += p;
+                                uDue += Math.max(0, t - p);
+                            }
+                        });
+                    }
+
+                    const statusBadge = uTotal === 0
+                        ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">তথ্য নেই</span>`
+                        : uDue > 0
+                            ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">বকেয়া: ${formatTaka(uDue)}</span>`
+                            : `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">পরিশোধিত</span>`;
+
+                    return `
+                        <button onclick="openUnitModal(${floorObj.floor}, '${unitLetter}')" class="text-left w-full bg-slate-50 hover:bg-emerald-50/60 border border-slate-200 hover:border-emerald-400 rounded-xl p-4 transition group active:scale-[0.99]">
+                            <div class="flex items-center justify-between mb-2.5">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-9 h-9 rounded-lg bg-white border border-slate-200 group-hover:border-emerald-300 text-emerald-700 font-bold flex items-center justify-center text-base shadow-2xs">
+                                        ${unitLetter}
+                                    </span>
+                                    <div>
+                                        <h4 class="font-bold text-slate-900 text-base">${floorObj.label} — বাসা ${unitLetter}</h4>
+                                        <span class="text-xs text-slate-500">ক্লিক করে বিস্তারিত লিখুন</span>
+                                    </div>
+                                </div>
+                                ${statusBadge}
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-200/70 text-xs">
+                                <div>
+                                    <span class="text-slate-400 block">মোট</span>
+                                    <span class="font-bold text-slate-800 num-font">${formatTaka(uTotal)}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block">পরিশোধ</span>
+                                    <span class="font-bold text-emerald-700 num-font">${formatTaka(uPaid)}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block">বকেয়া</span>
+                                    <span class="font-bold text-rose-600 num-font">${formatTaka(uDue)}</span>
+                                </div>
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-2 h-6 rounded-full bg-emerald-600"></span>
+                                ${floorObj.label}
+                            </h3>
+                            <span class="text-xs font-semibold text-slate-500">
+                                ${floorObj.units.length === 1 ? '১টি বাসা (A)' : '২টি বাসা (A ও B)'}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-1 ${floorObj.units.length > 1 ? 'md:grid-cols-2' : ''} gap-3">
+                            ${unitCardsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Open Modal for Specific Floor & Unit
+        function openUnitModal(floor, unitLetter) {
+            currentModalUnit = { floor, unit: unitLetter };
+            const record = ensurePeriodRecord(selectedYear, selectedMonth);
+            const unitKey = `${floor}-${unitLetter}`;
+            const unitData = record.units[unitKey] || createEmptyUnitRecord();
+
+            const floorLabel = BUILDING_FLOORS.find(f => f.floor === floor)?.label || `${floor} তলা`;
+            document.getElementById('modal-period-badge').textContent = `${getMonthNameBn(selectedMonth)} ${toBanglaDigits(selectedYear)}`;
+            document.getElementById('modal-unit-title').textContent = `${floorLabel} — বাসা ${unitLetter}`;
+
+            const defaultDateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-05`;
+
+            const container = document.getElementById('modal-fees-container');
+            container.innerHTML = FEE_CATEGORIES.map(cat => {
+                const item = unitData[cat.key] || { date: '', total: 0, paid: 0, due: 0 };
+                const totalVal = item.total || '';
+                const paidVal = item.paid || '';
+                const dueVal = Math.max(0, (Number(item.total) || 0) - (Number(item.paid) || 0));
+
+                return `
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="px-3 py-1 rounded-lg text-xs font-bold ${cat.badgeColor}">${cat.label}</span>
+                            <span class="text-xs font-semibold text-slate-500">বকেয়া: <strong id="due-preview-${cat.key}" class="text-rose-600 num-font">${formatTaka(dueVal)}</strong></span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">তারিখ (Date)</label>
+                                <input type="date" id="fee-date-${cat.key}" value="${item.date || defaultDateStr}" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs sm:text-sm num-font">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">মোট বিল (Total)</label>
+                                <input type="number" min="0" step="any" id="fee-total-${cat.key}" value="${totalVal}" placeholder="০" oninput="recalculateFeeRow('${cat.key}')" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold num-font">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">পরিশোধিত (Paid)</label>
+                                <input type="number" min="0" step="any" id="fee-paid-${cat.key}" value="${paidVal}" placeholder="০" oninput="recalculateFeeRow('${cat.key}')" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold text-emerald-700 num-font">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">বকেয়া (Due)</label>
+                                <input type="number" id="fee-due-${cat.key}" value="${dueVal}" readonly class="w-full bg-slate-200/70 border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-bold text-rose-600 num-font cursor-not-allowed">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            recalculateModalTotals();
+            document.getElementById('unit-modal').classList.remove('hidden');
+        }
+
+        function recalculateFeeRow(catKey) {
+            const total = Number(document.getElementById(`fee-total-${catKey}`).value) || 0;
+            const paid = Number(document.getElementById(`fee-paid-${catKey}`).value) || 0;
+            const due = Math.max(0, total - paid);
+
+            document.getElementById(`fee-due-${catKey}`).value = due;
+            document.getElementById(`due-preview-${catKey}`).textContent = formatTaka(due);
+            recalculateModalTotals();
+        }
+
+        function recalculateModalTotals() {
+            let grandTotal = 0;
+            let grandPaid = 0;
+            let grandDue = 0;
+
+            FEE_CATEGORIES.forEach(cat => {
+                const t = Number(document.getElementById(`fee-total-${cat.key}`).value) || 0;
+                const p = Number(document.getElementById(`fee-paid-${cat.key}`).value) || 0;
+                const d = Math.max(0, t - p);
+                grandTotal += t;
+                grandPaid += p;
+                grandDue += d;
+            });
+
+            document.getElementById('modal-grand-total').textContent = formatTaka(grandTotal);
+            document.getElementById('modal-grand-paid').textContent = formatTaka(grandPaid);
+            document.getElementById('modal-grand-due').textContent = formatTaka(grandDue);
+        }
+
+        function closeUnitModal() {
+            document.getElementById('unit-modal').classList.add('hidden');
+            currentModalUnit = null;
+        }
+
+        function saveUnitModalData() {
+            if (!currentModalUnit) return;
+
+            const record = ensurePeriodRecord(selectedYear, selectedMonth);
+            const unitKey = `${currentModalUnit.floor}-${currentModalUnit.unit}`;
+            const updatedUnit = {};
+
+            FEE_CATEGORIES.forEach(cat => {
+                const dateVal = document.getElementById(`fee-date-${cat.key}`).value || '';
+                const totalVal = Number(document.getElementById(`fee-total-${cat.key}`).value) || 0;
+                const paidVal = Number(document.getElementById(`fee-paid-${cat.key}`).value) || 0;
+                const dueVal = Math.max(0, totalVal - paidVal);
+
+                updatedUnit[cat.key] = {
+                    date: dateVal,
+                    total: totalVal,
+                    paid: paidVal,
+                    due: dueVal
+                };
+            });
+
+            record.units[unitKey] = updatedUnit;
+            saveDatabase();
+            closeUnitModal();
+            renderAllViews();
+            showToast('বাসার হিসাব সফলভাবে সংরক্ষিত হয়েছে');
+        }
+
+        // --- 7. PAGE 2: INCOME, EXPENSE & STATEMENT ---
+        function setDefaultExpenseDate() {
+            const el = document.getElementById('exp-date-input');
+            if (el) {
+                const today = new Date().toISOString().split('T')[0];
+                el.value = today;
+            }
+        }
+
+        function onStatementDateChange() {
+            const m = document.getElementById('stmt-month').value;
+            const y = document.getElementById('stmt-year').value;
+            syncDateSelectors(y, m);
+            renderStatementView();
+        }
+
+        function goToGeneralForSelectedMonth() {
+            switchTab('general');
+        }
+
+        function addFloorExpense(event) {
+            event.preventDefault();
+            const floor = document.getElementById('exp-floor-select').value;
+            const date = document.getElementById('exp-date-input').value;
+            const desc = document.getElementById('exp-desc-input').value.trim();
+            const amount = Number(document.getElementById('exp-amount-input').value) || 0;
+
+            if (!desc || amount <= 0) return;
+
+            const record = ensurePeriodRecord(selectedYear, selectedMonth);
+            record.expenses.push({
+                id: 'exp-' + Date.now(),
+                floor,
+                date,
+                desc,
+                amount
+            });
+
+            saveDatabase();
+            document.getElementById('exp-desc-input').value = '';
+            document.getElementById('exp-amount-input').value = '';
+            renderAllViews();
+            showToast('নতুন খরচ যোগ করা হয়েছে');
+        }
+
+        function deleteFloorExpense(expenseId) {
+            const periodKey = getPeriodKey(selectedYear, selectedMonth);
+            const record = appData.records[periodKey];
+            if (!record || !Array.isArray(record.expenses)) return;
+
+            record.expenses = record.expenses.filter(e => e.id !== expenseId);
+            saveDatabase();
+            renderAllViews();
+            showToast('খরচ মুছে ফেলা হয়েছে');
+        }
+
+        function renderStatementView() {
+            const periodLabel = `${getMonthNameBn(selectedMonth)} ${toBanglaDigits(selectedYear)}`;
+            document.getElementById('stmt-inc-period-label').textContent = periodLabel;
+            document.getElementById('stmt-exp-period-label').textContent = periodLabel;
+
+            const metrics = computeMonthMetrics(selectedYear, selectedMonth);
+            const periodKey = getPeriodKey(selectedYear, selectedMonth);
+            const record = appData.records[periodKey] || { units: {}, expenses: [] };
+
+            const netClass = metrics.netIncome >= 0 ? 'text-emerald-700' : 'text-rose-600';
+
+            document.getElementById('stmt-summary-cards').innerHTML = `
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+                    <span class="text-xs font-semibold text-emerald-700 block">মোট আয় (${periodLabel})</span>
+                    <span class="text-xl font-bold text-emerald-800 num-font mt-1 block">${formatTaka(metrics.totalIncomePaid)}</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+                    <span class="text-xs font-semibold text-rose-600 block">মোট খরচ (${periodLabel})</span>
+                    <span class="text-xl font-bold text-rose-600 num-font mt-1 block">${formatTaka(metrics.totalExpense)}</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+                    <span class="text-xs font-semibold text-slate-600 block">মোট নিট আয় (আয় - খরচ)</span>
+                    <span class="text-xl font-bold ${netClass} num-font mt-1 block">${formatTaka(metrics.netIncome)}</span>
+                </div>
+            `;
+
+            // Floor-wise Income Breakdown
+            document.getElementById('stmt-floor-income-list').innerHTML = BUILDING_FLOORS.map(fObj => {
+                const inc = metrics.floorIncomeMap[fObj.floor] || 0;
+                return `
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <span class="text-sm font-bold text-slate-800">${fObj.label} (${fObj.units.join(', ')})</span>
+                        <span class="text-sm font-bold text-emerald-700 num-font">${formatTaka(inc)}</span>
+                    </div>
+                `;
+            }).join('');
+
+            // Floor-wise Expense List
+            const expListEl = document.getElementById('stmt-floor-expense-list');
+            const expenses = Array.isArray(record.expenses) ? record.expenses : [];
+            if (expenses.length === 0) {
+                expListEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200">এই মাসে কোনো খরচের হিসাব নেই।</p>`;
+            } else {
+                expListEl.innerHTML = expenses.map(exp => `
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-rose-50/40 border border-rose-100">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[11px] font-bold">${exp.floor}</span>
+                                <span class="text-xs text-slate-400 num-font">${exp.date ? toBanglaDigits(exp.date) : ''}</span>
+                            </div>
+                            <p class="text-sm font-semibold text-slate-800 mt-1">${exp.desc}</p>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-sm font-bold text-rose-600 num-font">${formatTaka(exp.amount)}</span>
+                            <button onclick="deleteFloorExpense('${exp.id}')" title="মুছুন" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-100 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Monthly Statement Pills (All saved months + currently selected month)
+            const savedKeys = Object.keys(appData.records);
+            const currentKey = getPeriodKey(selectedYear, selectedMonth);
+            const allPillKeys = Array.from(new Set([...savedKeys, currentKey])).sort();
+
+            document.getElementById('stmt-month-pills').innerHTML = allPillKeys.map(k => {
+                const { year, month } = parsePeriodKey(k);
+                const label = `${getMonthNameBn(month)} ${toBanglaDigits(year)}`;
+                const isActive = (year === selectedYear && month === selectedMonth);
+                return `
+                    <button onclick="selectStatementPill(${year}, ${month})" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${isActive ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">
+                        ${label}
+                    </button>
+                `;
+            }).join('');
+
+            renderPrintableStatementBox(selectedYear, selectedMonth);
+        }
+
+        function selectStatementPill(year, month) {
+            syncDateSelectors(year, month);
+            renderStatementView();
+        }
+
+        function renderPrintableStatementBox(year, month) {
+            const label = `${getMonthNameBn(month)} ${toBanglaDigits(year)}`;
+            const metrics = computeMonthMetrics(year, month);
+            const key = getPeriodKey(year, month);
+            const record = appData.records[key] || { units: {}, expenses: [] };
+            const netClass = metrics.netIncome >= 0 ? 'text-emerald-700' : 'text-rose-600';
+
+            const floorRowsHtml = BUILDING_FLOORS.map(fObj => {
+                const inc = metrics.floorIncomeMap[fObj.floor] || 0;
+                const fExp = (record.expenses || [])
+                    .filter(e => e.floor === fObj.label)
+                    .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+                return `
+                    <tr class="border-b border-slate-200">
+                        <td class="py-2.5 px-3 font-semibold text-slate-800">${fObj.label} (${fObj.units.join(', ')})</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-emerald-700 num-font">${formatTaka(inc)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-rose-600 num-font">${formatTaka(fExp)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const commonExp = (record.expenses || [])
+                .filter(e => e.floor === 'সাধারণ / পুরো বাড়ি')
+                .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+            document.getElementById('printable-statement').innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-300 pb-4 mb-4 gap-2">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">মাসিক আয়-ব্যয় স্টেটমেন্ট</span>
+                        <h4 class="text-xl font-bold text-slate-900 mt-0.5">${label}</h4>
+                    </div>
+                    <div class="text-left sm:text-right text-xs text-slate-500">
+                        <p>বাড়ি হিসাব খাতা</p>
+                        <p class="num-font">মোট বকেয়া: <strong class="text-amber-700">${formatTaka(metrics.totalDue)}</strong></p>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto bg-white rounded-xl border border-slate-200 mb-4">
+                    <table class="w-full text-sm">
+                        <thead class="bg-slate-100 text-slate-700 text-xs">
+                            <tr>
+                                <th class="py-2.5 px-3 text-left">তলা / বিবরণ</th>
+                                <th class="py-2.5 px-3 text-right">আয় (পরিশোধিত)</th>
+                                <th class="py-2.5 px-3 text-right">খরচ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${floorRowsHtml}
+                            <tr class="border-b border-slate-200 bg-slate-50/60">
+                                <td class="py-2.5 px-3 font-semibold text-slate-700">সাধারণ / পুরো বাড়ি খরচ</td>
+                                <td class="py-2.5 px-3 text-right text-slate-400 num-font">—</td>
+                                <td class="py-2.5 px-3 text-right font-bold text-rose-600 num-font">${formatTaka(commonExp)}</td>
+                            </tr>
+                        </tbody>
+                        <tfoot class="bg-slate-50 font-bold">
+                            <tr class="border-b border-slate-200">
+                                <td class="py-2.5 px-3 text-slate-800">মোট আয় ও মোট খরচ</td>
+                                <td class="py-2.5 px-3 text-right text-emerald-700 num-font">${formatTaka(metrics.totalIncomePaid)}</td>
+                                <td class="py-2.5 px-3 text-right text-rose-600 num-font">${formatTaka(metrics.totalExpense)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 px-3 text-base text-slate-900">নিট আয় (মোট আয় - মোট খরচ)</td>
+                                <td colspan="2" class="py-3 px-3 text-right text-base ${netClass} num-font">${formatTaka(metrics.netIncome)}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            `;
+        }
+
+        // --- 8. GOOGLE SHEETS SYNC & EXCEL (.XLSX) DATABASE ---
+        function openExcelModal() {
+            const input = document.getElementById('gsheet-url-input');
+            if (input) input.value = gsheetWebAppUrl;
+            updateSyncStatusUI();
+            document.getElementById('excel-modal').classList.remove('hidden');
+        }
+
+        function closeExcelModal() {
+            document.getElementById('excel-modal').classList.add('hidden');
+        }
+
+        function switchDbModalTab(tab) {
+            const sheetsPanel = document.getElementById('db-panel-sheets');
+            const excelPanel = document.getElementById('db-panel-excel');
+            const sheetsBtn = document.getElementById('db-tab-sheets');
+            const excelBtn = document.getElementById('db-tab-excel');
+
+            if (tab === 'sheets') {
+                sheetsPanel.classList.remove('hidden');
+                excelPanel.classList.add('hidden');
+                sheetsBtn.className = 'px-4 py-2 rounded-t-xl text-sm font-bold bg-white text-emerald-700 border-t border-x border-slate-200 -mb-px';
+                excelBtn.className = 'px-4 py-2 rounded-t-xl text-sm font-semibold text-slate-600 hover:text-slate-900';
+            } else {
+                excelPanel.classList.remove('hidden');
+                sheetsPanel.classList.add('hidden');
+                excelBtn.className = 'px-4 py-2 rounded-t-xl text-sm font-bold bg-white text-emerald-700 border-t border-x border-slate-200 -mb-px';
+                sheetsBtn.className = 'px-4 py-2 rounded-t-xl text-sm font-semibold text-slate-600 hover:text-slate-900';
+            }
+        }
+
+        function toggleScriptGuide() {
+            const box = document.getElementById('script-guide-box');
+            const arrow = document.getElementById('script-guide-arrow');
+            const isHidden = box.classList.contains('hidden');
+            if (isHidden) {
+                box.classList.remove('hidden');
+                arrow.textContent = '▲';
+            } else {
+                box.classList.add('hidden');
+                arrow.textContent = '▼';
+            }
+        }
+
+        function copyAppsScriptCode() {
+            const textarea = document.getElementById('apps-script-code-box');
+            if (!textarea) return;
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('Apps Script কোড কপি হয়েছে!');
+            } catch (err) {
+                showToast('কোড সিলেক্ট করা হয়েছে, অনুগ্রহ করে কপি করুন।');
+            }
+        }
+
+        function updateSyncStatusUI(customStatusText) {
+            const dotMobile = document.getElementById('sync-dot-mobile');
+            const dotDesktop = document.getElementById('sync-dot-desktop');
+            const labelDesktop = document.getElementById('sync-btn-label');
+            const subtitle = document.getElementById('sync-status-subtitle');
+
+            if (isSyncing) {
+                if (dotMobile) dotMobile.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+                if (dotDesktop) dotDesktop.className = 'w-2.5 h-2.5 rounded-full bg-amber-300 animate-ping';
+                if (labelDesktop) labelDesktop.textContent = 'সিঙ্ক হচ্ছে...';
+                if (subtitle) subtitle.textContent = 'বর্তমান অবস্থা: Google Sheet-এর সাথে সিঙ্ক হচ্ছে...';
+                return;
+            }
+
+            if (gsheetWebAppUrl) {
+                if (dotMobile) dotMobile.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                if (dotDesktop) dotDesktop.className = 'w-2.5 h-2.5 rounded-full bg-lime-300';
+                if (labelDesktop) labelDesktop.textContent = 'Google Sheet যুক্ত';
+                if (subtitle) subtitle.textContent = customStatusText || 'বর্তমান অবস্থা: Google Sheet-এর সাথে যুক্ত (সব ফোনে সিঙ্ক হবে)';
+            } else {
+                if (dotMobile) dotMobile.className = 'w-2 h-2 rounded-full bg-slate-400';
+                if (dotDesktop) dotDesktop.className = 'w-2.5 h-2.5 rounded-full bg-emerald-200';
+                if (labelDesktop) labelDesktop.textContent = 'ডাটাবেস ও সিঙ্ক';
+                if (subtitle) subtitle.textContent = 'বর্তমান অবস্থা: লোকাল মোড (শুধু এই ফোনে সংরক্ষিত)';
+            }
+        }
+
+        function saveGoogleSheetUrl() {
+            const input = document.getElementById('gsheet-url-input');
+            const url = (input ? input.value : '').trim();
+            if (!url || !url.startsWith('https://script.google.com/')) {
+                showToast('সঠিক Google Apps Script Web App URL দিন।');
+                return;
+            }
+            gsheetWebAppUrl = url;
+            localStorage.setItem(GSHEET_URL_KEY, url);
+            updateSyncStatusUI();
+            syncFromGoogleSheet(true);
+        }
+
+        function disconnectGoogleSheet() {
+            gsheetWebAppUrl = '';
+            localStorage.setItem(GSHEET_URL_KEY, '');
+            const input = document.getElementById('gsheet-url-input');
+            if (input) input.value = '';
+            updateSyncStatusUI();
+            showToast('Google Sheet সংযোগ বিচ্ছিন্ন করা হয়েছে');
+        }
+
+        async function syncFromGoogleSheet(showNotify = true) {
+            if (!gsheetWebAppUrl) {
+                if (showNotify) showToast('প্রথমে Google Sheet Web App URL সেভ করুন।');
+                return;
+            }
+
+            isSyncing = true;
+            updateSyncStatusUI();
+
+            try {
+                const response = await fetch(gsheetWebAppUrl, {
+                    method: 'GET',
+                    redirect: 'follow'
+                });
+                const text = await response.text();
+                const remoteData = JSON.parse(text);
+
+                if (remoteData && typeof remoteData === 'object' && remoteData.records) {
+                    const remoteKeys = Object.keys(remoteData.records);
+                    const localKeys = Object.keys(appData.records);
+
+                    // If remote is empty but local has data, push local up to initialize sheet
+                    if (remoteKeys.length === 0 && localKeys.length > 0) {
+                        await pushToGoogleSheet();
+                    } else {
+                        appData = remoteData;
+                        saveDatabase(true);
+                        renderAllViews();
+                    }
+
+                    isSyncing = false;
+                    updateSyncStatusUI('বর্তমান অবস্থা: Google Sheet থেকে সর্বশেষ তথ্য লোড হয়েছে');
+                    if (showNotify) showToast('Google Sheet থেকে সব তথ্য সিঙ্ক হয়েছে!');
+                } else {
+                    throw new Error('Invalid JSON structure');
+                }
+            } catch (err) {
+                console.error('Google Sheet GET error:', err);
+                isSyncing = false;
+                updateSyncStatusUI('বর্তমান অবস্থা: সিঙ্ক ব্যর্থ হয়েছে (URL বা পারমিশন পরীক্ষা করুন)');
+                if (showNotify) showToast('Google Sheet-এ সংযোগ করা যায়নি। Deploy access "Anyone" আছে কি না দেখুন।');
+            }
+        }
+
+        async function pushToGoogleSheet() {
+            if (!gsheetWebAppUrl) return;
+            isSyncing = true;
+            updateSyncStatusUI();
+
+            try {
+                await fetch(gsheetWebAppUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(appData)
+                });
+                isSyncing = false;
+                updateSyncStatusUI('বর্তমান অবস্থা: সর্বশেষ পরিবর্তন Google Sheet-এ সেভ হয়েছে');
+            } catch (err) {
+                console.error('Google Sheet POST error:', err);
+                isSyncing = false;
+                updateSyncStatusUI('বর্তমান অবস্থা: অফলাইন সেভ হয়েছে (ইন্টারনেট পেলে সিঙ্ক হবে)');
+            }
+        }
+
+        function exportToExcel() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Excel লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।');
+                return;
+            }
+
+            const rentRows = [];
+            const expenseRows = [];
+
+            const sortedKeys = Object.keys(appData.records).sort();
+            sortedKeys.forEach(key => {
+                const { year, month } = parsePeriodKey(key);
+                const monthName = getMonthNameBn(month);
+                const rec = appData.records[key];
+
+                if (rec && rec.units) {
+                    BUILDING_FLOORS.forEach(fObj => {
+                        fObj.units.forEach(unitLetter => {
+                            const unitKey = `${fObj.floor}-${unitLetter}`;
+                            const uData = rec.units[unitKey];
+                            if (uData) {
+                                FEE_CATEGORIES.forEach(cat => {
+                                    const fee = uData[cat.key];
+                                    if (fee && (fee.total > 0 || fee.paid > 0 || fee.date)) {
+                                        rentRows.push({
+                                            Year: year,
+                                            Month: month,
+                                            Month_Name: monthName,
+                                            Floor: fObj.floor,
+                                            Unit: unitLetter,
+                                            Fee_Key: cat.key,
+                                            Fee_Type: cat.label,
+                                            Date: fee.date || '',
+                                            Total: Number(fee.total) || 0,
+                                            Paid: Number(fee.paid) || 0,
+                                            Due: Math.max(0, (Number(fee.total) || 0) - (Number(fee.paid) || 0))
+                                        });
+                                    }
+                                });
+                            }
+                        });
+                    });
+                }
+
+                if (rec && Array.isArray(rec.expenses)) {
+                    rec.expenses.forEach(exp => {
+                        expenseRows.push({
+                            Year: year,
+                            Month: month,
+                            Month_Name: monthName,
+                            Floor: exp.floor,
+                            Date: exp.date || '',
+                            Description: exp.desc,
+                            Amount: Number(exp.amount) || 0
+                        });
+                    });
+                }
+            });
+
+            if (rentRows.length === 0) {
+                rentRows.push({
+                    Year: selectedYear,
+                    Month: selectedMonth,
+                    Month_Name: getMonthNameBn(selectedMonth),
+                    Floor: 1,
+                    Unit: 'A',
+                    Fee_Key: 'monthly',
+                    Fee_Type: 'মাসিক ভাড়া / ফি',
+                    Date: '',
+                    Total: 0,
+                    Paid: 0,
+                    Due: 0
+                });
+            }
+
+            if (expenseRows.length === 0) {
+                expenseRows.push({
+                    Year: selectedYear,
+                    Month: selectedMonth,
+                    Month_Name: getMonthNameBn(selectedMonth),
+                    Floor: '১ম তলা',
+                    Date: '',
+                    Description: '',
+                    Amount: 0
+                });
+            }
+
+            const wb = XLSX.utils.book_new();
+            const wsRent = XLSX.utils.json_to_sheet(rentRows);
+            const wsExpense = XLSX.utils.json_to_sheet(expenseRows);
+
+            XLSX.utils.book_append_sheet(wb, wsRent, 'Rent_And_Bills');
+            XLSX.utils.book_append_sheet(wb, wsExpense, 'Expenses');
+
+            const fileName = `Bari_Hisab_Database_${new Date().toISOString().slice(0, 10)}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+            showToast('Excel ফাইল ডাউনলোড সম্পন্ন হয়েছে');
+        }
+
+        function importFromExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (typeof XLSX === 'undefined') {
+                showToast('Excel লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+
+                    const newRecords = {};
+
+                    // 1. Parse Rent_And_Bills sheet (or first sheet)
+                    const rentSheetName = workbook.SheetNames.includes('Rent_And_Bills')
+                        ? 'Rent_And_Bills'
+                        : workbook.SheetNames[0];
+
+                    if (rentSheetName) {
+                        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[rentSheetName]);
+                        rows.forEach(row => {
+                            const year = Number(row.Year);
+                            const month = Number(row.Month);
+                            const floor = Number(row.Floor);
+                            const unit = String(row.Unit || '').trim().toUpperCase();
+                            const feeKey = String(row.Fee_Key || 'monthly').trim();
+
+                            if (!year || !month || !floor || !unit) return;
+
+                            const pKey = getPeriodKey(year, month);
+                            if (!newRecords[pKey]) newRecords[pKey] = { units: {}, expenses: [] };
+
+                            const uKey = `${floor}-${unit}`;
+                            if (!newRecords[pKey].units[uKey]) {
+                                newRecords[pKey].units[uKey] = createEmptyUnitRecord();
+                            }
+
+                            if (newRecords[pKey].units[uKey][feeKey]) {
+                                const total = Number(row.Total) || 0;
+                                const paid = Number(row.Paid) || 0;
+                                newRecords[pKey].units[uKey][feeKey] = {
+                                    date: row.Date ? String(row.Date) : '',
+                                    total: total,
+                                    paid: paid,
+                                    due: Math.max(0, total - paid)
+                                };
+                            }
+                        });
+                    }
+
+                    // 2. Parse Expenses sheet if available
+                    if (workbook.SheetNames.includes('Expenses')) {
+                        const expRows = XLSX.utils.sheet_to_json(workbook.Sheets['Expenses']);
+                        expRows.forEach((row, idx) => {
+                            const year = Number(row.Year);
+                            const month = Number(row.Month);
+                            const desc = String(row.Description || '').trim();
+                            const amount = Number(row.Amount) || 0;
+
+                            if (!year || !month || !desc || amount <= 0) return;
+
+                            const pKey = getPeriodKey(year, month);
+                            if (!newRecords[pKey]) newRecords[pKey] = { units: {}, expenses: [] };
+
+                            newRecords[pKey].expenses.push({
+                                id: 'exp-imp-' + Date.now() + '-' + idx,
+                                floor: String(row.Floor || 'সাধারণ / পুরো বাড়ি'),
+                                date: row.Date ? String(row.Date) : '',
+                                desc: desc,
+                                amount: amount
+                            });
+                        });
+                    }
+
+                    appData.records = newRecords;
+                    saveDatabase();
+
+                    const importedKeys = Object.keys(newRecords).sort((a, b) => b.localeCompare(a));
+                    if (importedKeys.length > 0) {
+                        const { year, month } = parsePeriodKey(importedKeys[0]);
+                        syncDateSelectors(year, month);
+                    }
+
+                    renderAllViews();
+                    closeExcelModal();
+                    showToast('Excel ডাটাবেস সফলভাবে লোড হয়েছে!');
+                } catch (err) {
+                    console.error('Excel import error:', err);
+                    showToast('Excel ফাইল পড়তে সমস্যা হয়েছে। সঠিক ফরম্যাট ব্যবহার করুন।');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // --- 9. CUSTOM CONFIRMATION & TOAST ---
+        function confirmClearAllData() {
+            closeExcelModal();
+            document.getElementById('confirm-title').textContent = 'সকল ডাটা মুছে ফেলবেন?';
+            document.getElementById('confirm-message').textContent = 'আপনার সংরক্ষিত সকল মাসের ভাড়া ও খরচের হিসাব মুছে যাবে এবং একদম খালি অবস্থায় শুরু হবে।';
+            const yesBtn = document.getElementById('confirm-yes-btn');
+            yesBtn.onclick = function () {
+                appData = getEmptyDatabase();
+                saveDatabase();
+                renderAllViews();
+                closeConfirmModal();
+                showToast('সকল ডাটা মুছে ফেলা হয়েছে');
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-message').textContent = msg;
+            banner.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
+```
